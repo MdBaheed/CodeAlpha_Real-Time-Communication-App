@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SyncRoom | Collaboration workspace</title>
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/socket.io/socket.io.js"></script><script defer src="/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="SyncRoom home"><span class="mark">S</span><span>SyncRoom<small>COLLABORATION STUDIO</small></span></a>
+    <div class="account"><span id="accountName"></span><button id="logout" class="ghost" hidden>Sign out</button><span class="status"><i></i> Workspace</span></div>
+  </header>
+  <main>
+    <section id="authView" class="auth-layout">
+      <div class="hero">
+        <span class="eyebrow">VIDEO · WHITEBOARD · FILES</span>
+        <h1>Meet, share and<br><em>create together.</em></h1>
+        <p>One shared space for video conversations, screen sharing and ideas on the whiteboard.</p>
+        <div class="hero-art" aria-hidden="true"><div class="art-tile"><span>◉</span><b>Live room</b></div><div class="art-tile second"><span>✦</span><b>Shared canvas</b></div></div>
+      </div>
+      <div class="panel auth-panel">
+        <div class="tabs"><button id="loginTab" class="active">Sign in</button><button id="registerTab">Create account</button></div>
+        <h2 id="authTitle">Welcome back</h2><p class="muted" id="authDesc">Sign in to enter your workspace.</p>
+        <form id="authForm">
+          <label id="nameLabel" hidden>Display name<input id="displayName" maxlength="40" autocomplete="name" placeholder="Your display name"></label>
+          <label>Email address<input id="email" type="email" autocomplete="email" required placeholder="you@example.com"></label>
+          <label>Password<input id="password" type="password" autocomplete="current-password" minlength="8" maxlength="128" required placeholder="At least 8 characters"></label>
+          <p id="authError" class="error" role="alert"></p>
+          <button class="primary wide" id="authSubmit" type="submit">Sign in <span>→</span></button>
+        </form>
+      </div>
+    </section>
+    <section id="lobby" class="lobby" hidden>
+      <span class="eyebrow">YOUR WORKSPACE</span><h1>Start a session</h1><p class="muted">Create a room or join a colleague with their room code.</p>
+      <div class="lobby-grid">
+        <div class="panel"><span class="icon">＋</span><h2>Create a room</h2><p class="muted">Start a private session and share its code with up to three other people.</p><button class="primary" id="createRoom">Create room →</button></div>
+        <div class="panel"><span class="icon teal">↗</span><h2>Join a room</h2><p class="muted">Enter the 10 character code from your host.</p>
+          <form id="joinForm" class="join-form"><input id="roomInput" aria-label="Room code" placeholder="ROOM CODE" minlength="10" maxlength="10" required><button class="primary" type="submit">Join</button></form>
+        </div>
+      </div><p id="lobbyError" class="error" role="alert"></p>
+    </section>
+    <section id="roomView" hidden>
+      <div class="room-heading"><div><span class="eyebrow">LIVE WORKSPACE</span><h1>Collaboration room</h1></div>
+        <div class="room-actions"><button id="copyCode" class="ghost">Copy code <b id="roomCode"></b></button><button id="leaveRoom" class="danger">Leave room</button></div></div>
+      <div class="workspace-grid">
+        <div class="panel call-panel">
+          <div class="section-heading"><div><span class="eyebrow">01 / LIVE</span><h2>Video call</h2></div><span class="pill" id="participantCount">1 participant</span></div>
+          <div id="videos" class="videos"></div>
+          <div class="call-controls"><button id="micBtn" class="ghost">Mic on</button><button id="camBtn" class="ghost">Camera on</button><button id="shareScreen" class="ghost">Share screen</button></div>
+        </div>
+        <div class="panel board-panel">
+          <div class="section-heading"><div><span class="eyebrow">02 / IDEAS</span><h2>Shared whiteboard</h2></div></div>
+          <div class="board-tools"><label class="color-label">Ink <input type="color" id="ink" value="#6558e8"></label><button id="penBtn" class="tool active">Pen</button><button id="eraseBtn" class="tool">Eraser</button><button id="clearBoard" class="tool">Clear</button></div>
+          <canvas id="board" width="1000" height="600" aria-label="Shared drawing board"></canvas>
+        </div>
+        <div class="panel files-panel">
+          <div class="section-heading"><div><span class="eyebrow">03 / EXCHANGE</span><h2>Shared files</h2></div></div>
+          <p class="muted">Send a file up to 2 MB to everyone in this room.</p>
+          <label class="file-button">Choose file<input type="file" id="fileInput"></label>
+          <ul id="fileList"><li class="empty">No files shared yet.</li></ul>
+        </div>
+      </div><p id="roomMessage" class="notice" role="status"></p>
+    </section>
+  </main>
+  <footer>SyncRoom <span>Real time collaboration workspace</span></footer>
+</body>
+</html>

@@ -1,0 +1,9 @@
+{
+  "name": "codealpha-realtime-communication-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SyncRoom video and collaboration workspace",
+  "engines": { "node": ">=22.13.0" },
+  "scripts": { "start": "node server.js" },
+  "dependencies": { "express": "^5.1.0", "socket.io": "^4.8.1" }
+}
