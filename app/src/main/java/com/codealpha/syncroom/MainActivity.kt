@@ -54,7 +54,17 @@ class MainActivity : Activity() {
         val scroll = ScrollView(this).apply { setBackgroundColor(bg); isFillViewport = true }
         body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20),dp(18),dp(20),dp(24)) }
         scroll.addView(body); setContentView(scroll)
-        label("SYNCROOM  /  COLLABORATION STUDIO", 11, teal, true)
+        val brand = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        body.addView(brand)
+        brand.addView(ImageView(this).apply {
+            setImageResource(R.drawable.ic_launcher)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }, LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginEnd = dp(10) })
+        label("SYNCROOM  /  COLLABORATION STUDIO", 11, teal, true, brand)
         label(title, 34, ink, true); label(subtitle, 15, muted)
         space(18)
     }
