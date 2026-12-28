@@ -45,9 +45,15 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         net.base = getSharedPreferences("settings", MODE_PRIVATE).getString("server", "http://10.0.2.2:3000") ?: "http://10.0.2.2:3000"
-        rtc = RtcEngine(this, { to, data -> net.emit("signal", JSONObject().put("to", to).put("data", data)) },
-            { id, track -> addVideo(id, track, peerNames[id] ?: "Participant") }, { message(it) })
         authScreen(false)
+    }
+
+    private fun initializeRtc(): Boolean {
+        if (::rtc.isInitialized) return true
+        return runCatching {
+            rtc = RtcEngine(this, { to, data -> net.emit("signal", JSONObject().put("to", to).put("data", data)) },
+                { id, track -> addVideo(id, track, peerNames[id] ?: "Participant") }, { message(it) })
+        }.onFailure { message("Video engine could not start: ${it.message ?: "unknown error"}") }.isSuccess
     }
     private fun message(text: String) { Toast.makeText(this, text, Toast.LENGTH_LONG).show() }
     private fun layout(title: String, subtitle: String) {
@@ -105,7 +111,8 @@ class MainActivity : Activity() {
                 message("Enter a valid HTTPS server address, or HTTP in the debug build."); return@setOnClickListener
             }
             net.base = address
-            getSharedPreferences("settings", MODE_PRIVATE).edit().putString("server", address).apply()
+            server.setText(net.base)
+            getSharedPreferences("settings", MODE_PRIVATE).edit().putString("server", net.base).apply()
             val payload = JSONObject().put("email", email.text.toString()).put("password", pass.text.toString())
             if (register) payload.put("name", display?.text.toString())
             submit.isEnabled = false
@@ -135,7 +142,9 @@ class MainActivity : Activity() {
     private fun prepareRoom(room: String) {
         if (room.isNotEmpty() && room.length != 10) { message("Enter a 10 character room code."); return }
         pendingCode = room
-        val missing = arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO).filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+        // Camera permission is needed for the emulator video demo. Keep microphone optional
+        // so joining a room never asks to record audio unless the user turns it on later.
+        val missing = arrayOf(Manifest.permission.CAMERA).filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
         if (missing.isNotEmpty()) { permissionAction = { connectRoom() }; requestPermissions(missing.toTypedArray(), 10) }
         else connectRoom()
     }
@@ -145,8 +154,9 @@ class MainActivity : Activity() {
     }
     private fun connectRoom() {
         net.request("ice") { result ->
-            result.onFailure { message("Server unavailable. Sign in again if your session expired.") }
+            result.onFailure { message("Server request failed: ${it.message ?: "unknown error"}. Check that the server is running on port 3000.") }
             result.onSuccess { ice ->
+                if (!initializeRtc()) return@onSuccess
                 rtc.configure(ice)
                 micOn = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
                 camOn = checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
@@ -172,7 +182,11 @@ class MainActivity : Activity() {
     private val peerNames = mutableMapOf<String, String>()
     private fun handleEvent(event: String, json: JSONObject) {
         when (event) {
-            "error" -> { message("Connection failed. Check the server address."); rtc.stopMedia(); net.disconnect() }
+            "error" -> {
+                val details = json.optString("message", "unknown socket error")
+                message("Room connection failed: $details. Emulator server address should be http://10.0.2.2:3000.")
+                rtc.stopMedia(); net.disconnect()
+            }
             "peer:joined" -> peerNames[json.optString("id")] = json.optString("name")
             "peer:left" -> { val id = json.optString("value"); removeVideo(id); rtc.remove(id); peerNames.remove(id) }
             "signal" -> if (inRoom) rtc.signal(json.optString("from"), json.optJSONObject("data") ?: return)
@@ -195,6 +209,8 @@ class MainActivity : Activity() {
             getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Room code", code)); message("Room code copied")
         }
         space(14); val call = card(); label("Video call", 23, ink, true, call)
+        if (!camOn) label("Camera permission is off. Allow camera access on this emulator to show the virtual camera.", 14, muted, false, call)
+        label("Microphone is off", 13, muted, false, call)
         videoList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }; call.addView(videoList)
         rtc.localVideo()?.let { localAttached = it; addVideo(selfId, it, "$name (you)") }
         micButton = button(call, if (micOn) "Mic on" else "Mic off") {
@@ -290,7 +306,8 @@ class MainActivity : Activity() {
     }
     override fun onDestroy() {
         inRoom = false; net.disconnect(); renderers.keys.toList().forEach { removeVideo(it) }
-        rtc.dispose(); stopService(Intent(this, ProjectionService::class.java)); super.onDestroy()
+        if (::rtc.isInitialized) rtc.dispose()
+        stopService(Intent(this, ProjectionService::class.java)); super.onDestroy()
     }
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() { if (inRoom) leave(true) else super.onBackPressed() }

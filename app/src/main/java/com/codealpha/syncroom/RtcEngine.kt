@@ -3,6 +3,7 @@ package com.codealpha.syncroom
 import android.content.Context
 import android.content.Intent
 import android.media.projection.MediaProjection
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import org.json.JSONArray
@@ -53,7 +54,17 @@ class RtcEngine(private val context: Context, private val send: (String, JSONObj
     fun startMedia(withCamera: Boolean, withMic: Boolean) {
         if (withCamera && video == null) runCatching {
             val enumerator = Camera2Enumerator(context)
-            val name = enumerator.deviceNames.firstOrNull { enumerator.isFrontFacing(it) } ?: enumerator.deviceNames.firstOrNull()
+            val isEmulator = Build.FINGERPRINT.startsWith("generic", ignoreCase = true) ||
+                Build.MODEL.contains("sdk_gphone", ignoreCase = true) ||
+                Build.PRODUCT.contains("sdk_gphone", ignoreCase = true)
+            // The emulator's rear camera is the configured VirtualScene. Prefer it for demos
+            // instead of the front Webcam/Emulated device. Phones continue to prefer selfie camera.
+            val name = if (isEmulator) {
+                enumerator.deviceNames.firstOrNull { enumerator.isBackFacing(it) }
+                    ?: enumerator.deviceNames.firstOrNull { enumerator.isFrontFacing(it) }
+            } else {
+                enumerator.deviceNames.firstOrNull { enumerator.isFrontFacing(it) }
+            } ?: enumerator.deviceNames.firstOrNull()
             camera = name?.let { enumerator.createCapturer(it, null) }
             val capturer = camera ?: error("No camera available")
             texture = SurfaceTextureHelper.create("CameraCapture", egl.eglBaseContext)
@@ -61,7 +72,7 @@ class RtcEngine(private val context: Context, private val send: (String, JSONObj
             capturer.initialize(texture, context, videoSource!!.capturerObserver)
             capturer.startCapture(640, 480, 24)
             video = factory.createVideoTrack("camera", videoSource)
-        }.onFailure { report("Camera unavailable: ${it.message}") }
+        }.onFailure { report("Emulator camera unavailable: ${it.message ?: "no camera source found"}") }
         if (withMic && audio == null) runCatching {
             audioSource = factory.createAudioSource(MediaConstraints())
             audio = factory.createAudioTrack("microphone", audioSource)

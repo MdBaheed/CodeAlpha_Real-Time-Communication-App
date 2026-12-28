@@ -1,5 +1,7 @@
 package com.codealpha.syncroom
 
+import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import io.socket.client.IO
@@ -7,14 +9,31 @@ import io.socket.client.Socket
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.Locale
 import kotlin.concurrent.thread
 
 class RoomNetwork {
     private val main = Handler(Looper.getMainLooper())
     var base = "http://10.0.2.2:3000"
+        set(value) { field = normalizeAddress(value) }
     private var cookie = ""
     var socket: Socket? = null
         private set
+
+    private fun normalizeAddress(address: String): String {
+        val uri = runCatching { Uri.parse(address) }.getOrNull() ?: return address
+        val host = uri.host?.lowercase(Locale.ROOT) ?: return address
+        val isEmulator = Build.FINGERPRINT.startsWith("generic", ignoreCase = true) ||
+            Build.MODEL.contains("sdk_gphone", ignoreCase = true) ||
+            Build.PRODUCT.contains("sdk_gphone", ignoreCase = true)
+        if (!isEmulator || host !in setOf("localhost", "127.0.0.1")) return address
+
+        val authority = uri.encodedAuthority ?: return address
+        val hostIndex = authority.lowercase(Locale.ROOT).indexOf(host)
+        if (hostIndex < 0) return address
+        val emulatorAuthority = authority.replaceRange(hostIndex, hostIndex + host.length, "10.0.2.2")
+        return uri.buildUpon().encodedAuthority(emulatorAuthority).build().toString()
+    }
 
     fun request(route: String, body: JSONObject? = null, done: (Result<JSONObject>) -> Unit) {
         val address = base
