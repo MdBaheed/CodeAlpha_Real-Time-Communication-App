@@ -57,11 +57,11 @@ class RtcEngine(private val context: Context, private val send: (String, JSONObj
             val isEmulator = Build.FINGERPRINT.startsWith("generic", ignoreCase = true) ||
                 Build.MODEL.contains("sdk_gphone", ignoreCase = true) ||
                 Build.PRODUCT.contains("sdk_gphone", ignoreCase = true)
-            // Never fall back to Webcam0 on the emulator because it can expose the host webcam.
-            // The AVD rear camera should be VirtualScene for a safe demo source.
+            // Match the website's self-preview by using the emulator's front Webcam0 device.
+            // On the emulator this maps to the computer webcam after Android camera permission.
             val name = if (isEmulator) {
-                enumerator.deviceNames.firstOrNull { enumerator.isBackFacing(it) }
-                    ?: error("Emulator VirtualScene rear camera is unavailable. Set the AVD rear camera to VirtualScene.")
+                enumerator.deviceNames.firstOrNull { enumerator.isFrontFacing(it) }
+                    ?: error("Emulator front camera is unavailable. Set the AVD front camera to Webcam0.")
             } else {
                 enumerator.deviceNames.firstOrNull { enumerator.isFrontFacing(it) }
                     ?: enumerator.deviceNames.firstOrNull()
